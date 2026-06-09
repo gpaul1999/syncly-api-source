@@ -1,0 +1,98 @@
+spring:
+  application:
+    name: syncly-api-source
+
+  r2dbc:
+    url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:syncly_dev}
+    username: ${DB_USER:syncly}
+    password: ${DB_PASSWORD:syncly_pass}
+    pool:
+      initial-size: 5
+      max-size: 20
+      max-idle-time: 30m
+      validation-query: SELECT 1
+
+  flyway:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:syncly_dev}
+    user: ${DB_USER:syncly}
+    password: ${DB_PASSWORD:syncly_pass}
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 10
+          max-idle: 5
+          min-idle: 1
+
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:syncly}
+    password: ${RABBITMQ_PASSWORD:syncly_pass}
+    virtual-host: /
+    listener:
+      simple:
+        acknowledge-mode: manual
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1000ms
+          multiplier: 2.0
+
+server:
+  port: ${PORT:8080}
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-secret-key-change-in-production-32c}
+    expires-in: ${JWT_EXPIRES_IN:900}
+    refresh-secret: ${JWT_REFRESH_SECRET:dev-refresh-secret-change-in-prod-32c}
+    refresh-expires-in: ${JWT_REFRESH_EXPIRES_IN:604800}
+  encryption:
+    key: ${ENCRYPTION_KEY:dev-encryption-key-change-in-prod!!}
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  shipment:
+    ghn:
+      token: ${GHN_TOKEN:}
+      shop-id: ${GHN_SHOP_ID:}
+      base-url: https://dev-online-gateway.ghn.vn/shiip/public-api
+    ghtk:
+      token: ${GHTK_TOKEN:}
+      base-url: https://services.giaohangtietkiem.vn
+      pick-name: ${GHTK_PICK_NAME:}
+      pick-address: ${GHTK_PICK_ADDRESS:}
+      pick-province: ${GHTK_PICK_PROVINCE:}
+      pick-district: ${GHTK_PICK_DISTRICT:}
+      pick-phone: ${GHTK_PICK_PHONE:}
+  notification:
+    telegram:
+      bot-token: ${TELEGRAM_BOT_TOKEN:}
+      api-url: https://api.telegram.org
+    zalo:
+      access-token: ${ZALO_ACCESS_TOKEN:}
+      api-url: https://openapi.zalo.me
+  platform:
+    shopee:
+      partner-id: ${SHOPEE_PARTNER_ID:}
+      partner-key: ${SHOPEE_PARTNER_KEY:}
+      redirect-url: ${SHOPEE_REDIRECT_URL:http://localhost:8080/api/v1/oauth/shopee/callback}
+      base-url: https://partner.shopeemobile.com
+    tiktok:
+      app-key: ${TIKTOK_APP_KEY:}
+      app-secret: ${TIKTOK_APP_SECRET:}
+      redirect-url: ${TIKTOK_REDIRECT_URL:http://localhost:8080/api/v1/oauth/tiktok/callback}
+      auth-base-url: https://partner.tiktokshop.com
+      api-base-url: https://auth.tiktok-shops.com
+
+logging:
+  level:
+    com.syncly: DEBUG
+    org.springframework.r2dbc: DEBUG
+    io.r2dbc: DEBUG

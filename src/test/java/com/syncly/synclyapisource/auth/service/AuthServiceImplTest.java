@@ -1,0 +1,169 @@
+package com.syncly.synclyapisource.auth.service;
+
+import com.syncly.synclyapisource.auth.dto.LoginRequest;
+import com.syncly.synclyapisource.auth.dto.RegisterRequest;
+import com.syncly.synclyapisource.auth.dto.TokenResponse;
+import com.syncly.synclyapisource.auth.entity.User;
+import com.syncly.synclyapisource.auth.repository.UserRepository;
+import com.syncly.synclyapisource.auth.security.JwtUtil;
+import com.syncly.synclyapisource.auth.service.impl.AuthServiceImpl;
+import com.syncly.synclyapisource.common.exception.AppException;
+import com.syncly.synclyapisource.common.exception.ErrorCode;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
+
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class AuthServiceImplTest {
+
+    @Mock private UserRepository  userRepository;
+    @Mock private PasswordEncoder passwordEncoder;
+    @Mock private JwtUtil         jwtUtil;
+
+    @InjectMocks private AuthServiceImpl authService;
+
+    // ── register ──────────────────────────────────────────────────────────────
+
+    @Test
+    void register_withNewEmail_savesUserAndReturnsTokens() {
+        when(userRepository.existsByEmail("new@example.com")).thenReturn(Mono.just(false));
+        when(passwordEncoder.encode("password")).thenReturn("hashed");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> Mono.just(inv.getArgument(0)));
+        when(jwtUtil.generateAccessToken(anyString())).thenReturn("access-token");
+        when(jwtUtil.generateRefreshToken(anyString())).thenReturn("refresh-token");
+        when(jwtUtil.getAccessExpiresIn()).thenReturn(3600L);
+
+        StepVerifier.create(authService.register(new RegisterRequest("new@example.com", "password")))
+                .assertNext(r -> {
+                    assertThat(r.getAccessToken()).isEqualTo("access-token");
+                    assertThat(r.getRefreshToken()).isEqualTo("refresh-token");
+                })
+                .verifyComplete();
+
+        verify(userRepository).save(argThat(u ->
+                u.getEmail().equals("new@example.com") &&
+                u.getPasswordHash().equals("hashed")));
+    }
+
+    @Test
+    void register_withExistingEmail_throwsAuthEmailAlreadyExists() {
+        when(userRepository.existsByEmail("exists@example.com")).thenReturn(Mono.just(true));
+
+        StepVerifier.create(authService.register(new RegisterRequest("exists@example.com", "pw")))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.AUTH_EMAIL_ALREADY_EXISTS)
+                .verify();
+
+        verify(userRepository, never()).save(any());
+    }
+
+    // ── login ─────────────────────────────────────────────────────────────────
+
+    @Test
+    void login_withCorrectCredentials_returnsTokens() {
+        User user = activeUser();
+        when(userRepository.findByEmailAndDeletedAtIsNull("user@example.com"))
+                .thenReturn(Mono.just(user));
+        when(passwordEncoder.matches("correct", "hashed")).thenReturn(true);
+        when(jwtUtil.generateAccessToken(user.getId().toString())).thenReturn("access");
+        when(jwtUtil.generateRefreshToken(user.getId().toString())).thenReturn("refresh");
+        when(jwtUtil.getAccessExpiresIn()).thenReturn(3600L);
+
+        StepVerifier.create(authService.login(new LoginRequest("user@example.com", "correct")))
+                .assertNext(r -> assertThat(r.getAccessToken()).isEqualTo("access"))
+                .verifyComplete();
+    }
+
+    @Test
+    void login_withWrongPassword_throwsInvalidCredentials() {
+        User user = activeUser();
+        when(userRepository.findByEmailAndDeletedAtIsNull("user@example.com"))
+                .thenReturn(Mono.just(user));
+        when(passwordEncoder.matches("wrong", "hashed")).thenReturn(false);
+
+        StepVerifier.create(authService.login(new LoginRequest("user@example.com", "wrong")))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.AUTH_INVALID_CREDENTIALS)
+                .verify();
+    }
+
+    @Test
+    void login_withUnknownEmail_throwsInvalidCredentials() {
+        when(userRepository.findByEmailAndDeletedAtIsNull("nobody@example.com"))
+                .thenReturn(Mono.empty());
+
+        StepVerifier.create(authService.login(new LoginRequest("nobody@example.com", "pw")))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.AUTH_INVALID_CREDENTIALS)
+                .verify();
+    }
+
+    // ── refreshToken ─────────────────────────────────────────────────────────
+
+    @Test
+    void refreshToken_withValidToken_returnsNewTokens() {
+        User user = activeUser();
+        when(jwtUtil.validateRefreshToken("valid-refresh")).thenReturn(user.getId().toString());
+        when(userRepository.findById(user.getId())).thenReturn(Mono.just(user));
+        when(jwtUtil.generateAccessToken(user.getId().toString())).thenReturn("new-access");
+        when(jwtUtil.generateRefreshToken(user.getId().toString())).thenReturn("new-refresh");
+        when(jwtUtil.getAccessExpiresIn()).thenReturn(3600L);
+
+        StepVerifier.create(authService.refreshToken("valid-refresh"))
+                .assertNext(r -> {
+                    assertThat(r.getAccessToken()).isEqualTo("new-access");
+                    assertThat(r.getRefreshToken()).isEqualTo("new-refresh");
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void refreshToken_withInvalidToken_throwsAuthTokenInvalid() {
+        when(jwtUtil.validateRefreshToken("bad-token"))
+                .thenThrow(new RuntimeException("invalid"));
+
+        StepVerifier.create(authService.refreshToken("bad-token"))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.AUTH_TOKEN_INVALID)
+                .verify();
+    }
+
+    @Test
+    void refreshToken_withDeletedUser_throwsAuthTokenInvalid() {
+        User deleted = activeUser();
+        deleted.setDeletedAt(OffsetDateTime.now());
+
+        when(jwtUtil.validateRefreshToken("token")).thenReturn(deleted.getId().toString());
+        when(userRepository.findById(deleted.getId())).thenReturn(Mono.just(deleted));
+
+        StepVerifier.create(authService.refreshToken("token"))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.AUTH_TOKEN_INVALID)
+                .verify();
+    }
+
+    // ── helpers ───────────────────────────────────────────────────────────────
+
+    private User activeUser() {
+        return User.builder()
+                .id(UUID.randomUUID())
+                .email("user@example.com")
+                .passwordHash("hashed")
+                .plan("free")
+                .createdAt(OffsetDateTime.now())
+                .updatedAt(OffsetDateTime.now())
+                .build();
+    }
+}
