@@ -56,7 +56,9 @@ public enum ErrorCode {
     UNAUTHORIZED("UNAUTHORIZED", "Unauthorized", HttpStatus.UNAUTHORIZED),
     FORBIDDEN("FORBIDDEN", "Forbidden", HttpStatus.FORBIDDEN),
     INTERNAL_ERROR("INTERNAL_ERROR", "Internal server error", HttpStatus.INTERNAL_SERVER_ERROR),
-    PLATFORM_API_ERROR("PLATFORM_API_ERROR", "Platform API call failed", HttpStatus.BAD_GATEWAY);
+    PLATFORM_API_ERROR("PLATFORM_API_ERROR", "Platform API call failed", HttpStatus.BAD_GATEWAY),
+    RATE_LIMIT_EXCEEDED("RATE_LIMIT_EXCEEDED", "Too many requests, please slow down", HttpStatus.TOO_MANY_REQUESTS),
+    IDEMPOTENCY_CONFLICT("IDEMPOTENCY_CONFLICT", "A request with this Idempotency-Key is already in progress", HttpStatus.CONFLICT);
 
     private final String code;
     private final String message;

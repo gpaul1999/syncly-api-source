@@ -57,6 +57,18 @@ app:
   encryption:
     key: ${ENCRYPTION_KEY:dev-encryption-key-change-in-prod!!}
   frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  rate-limit:
+    auth:
+      max-requests: 10
+      window-seconds: 60
+    api:
+      max-requests: 300
+      window-seconds: 60
+    webhook:
+      max-requests: 100
+      window-seconds: 60
+  idempotency:
+    ttl-hours: 24
   shipment:
     ghn:
       token: ${GHN_TOKEN:}
