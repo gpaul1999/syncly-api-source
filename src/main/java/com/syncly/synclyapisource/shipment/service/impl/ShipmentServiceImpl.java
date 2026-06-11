@@ -187,6 +187,63 @@ public class ShipmentServiceImpl implements ShipmentService {
                 });
     }
 
+    @Override
+    public Mono<Void> applyCarrierStatus(String carrier, String trackingCode,
+                                          String rawCarrierStatus, String source) {
+        return shipmentRepository.findByCarrierAndTrackingCodeAndDeletedAtIsNull(carrier, trackingCode)
+                .flatMap(shipment -> {
+                    String mapped = mapCarrierStatus(ShipmentCarrier.valueOf(carrier), rawCarrierStatus);
+                    return applyStatusUpdate(shipment, mapped, source);
+                })
+                .switchIfEmpty(Mono.fromRunnable(() ->
+                        log.warn("Webhook for unknown tracking: carrier={}, code={}", carrier, trackingCode)))
+                .then();
+    }
+
+    @Override
+    public Mono<Void> syncAllActiveShipments() {
+        String[] activeStatuses = {
+                ShipmentStatus.CREATED.name(),
+                ShipmentStatus.PICKED_UP.name(),
+                ShipmentStatus.IN_TRANSIT.name(),
+                ShipmentStatus.OUT_FOR_DELIVERY.name(),
+                ShipmentStatus.FAILED_DELIVERY.name(),
+                ShipmentStatus.RETURNING.name()
+        };
+        return shipmentRepository.findByStatusInAndDeletedAtIsNull(activeStatuses)
+                .flatMap(shipment -> {
+                    ShipmentCarrier carrier = ShipmentCarrier.valueOf(shipment.getCarrier());
+                    ShipmentProvider provider = providers.get(carrier);
+                    if (provider == null) {
+                        log.warn("No provider for carrier {} on shipment {}", carrier, shipment.getId());
+                        return Mono.empty();
+                    }
+                    return provider.getTracking(shipment.getTrackingCode())
+                            .flatMap(tracking -> applyStatusUpdate(
+                                    shipment,
+                                    mapCarrierStatus(carrier, tracking.getCurrentStatus()),
+                                    "Scheduler poll"))
+                            .onErrorResume(e -> {
+                                log.error("Failed to sync tracking for shipment {}: {}",
+                                        shipment.getId(), e.getMessage());
+                                return Mono.empty();
+                            });
+                }, 5)
+                .then();
+    }
+
+    private Mono<Void> applyStatusUpdate(Shipment shipment, String newStatus, String source) {
+        if (newStatus.equals(shipment.getStatus())) {
+            return Mono.empty();
+        }
+        String prevStatus = shipment.getStatus();
+        shipment.setStatus(newStatus);
+        shipment.setUpdatedAt(OffsetDateTime.now());
+        return shipmentRepository.save(shipment)
+                .flatMap(saved -> appendHistory(saved.getId(), prevStatus, newStatus, source))
+                .then();
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private ShipmentProvider resolveProvider(ShipmentCarrier carrier) {

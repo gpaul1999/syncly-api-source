@@ -23,4 +23,8 @@ public interface ShipmentService {
     Mono<ShipmentResponse> cancelShipment(UUID shipmentId, UUID userId);
 
     Mono<String> getLabelUrl(UUID shipmentId, UUID userId);
+
+    Mono<Void> applyCarrierStatus(String carrier, String trackingCode, String rawCarrierStatus, String source);
+
+    Mono<Void> syncAllActiveShipments();
 }

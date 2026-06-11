@@ -63,6 +63,7 @@ app:
       token: ${GHN_TOKEN:}
       shop-id: ${GHN_SHOP_ID:}
       base-url: https://dev-online-gateway.ghn.vn/shiip/public-api
+      webhook-secret: ${GHN_WEBHOOK_SECRET:}
     ghtk:
       token: ${GHTK_TOKEN:}
       base-url: https://services.giaohangtietkiem.vn
@@ -71,6 +72,7 @@ app:
       pick-province: ${GHTK_PICK_PROVINCE:}
       pick-district: ${GHTK_PICK_DISTRICT:}
       pick-phone: ${GHTK_PICK_PHONE:}
+      webhook-secret: ${GHTK_WEBHOOK_SECRET:}
   notification:
     telegram:
       bot-token: ${TELEGRAM_BOT_TOKEN:}
