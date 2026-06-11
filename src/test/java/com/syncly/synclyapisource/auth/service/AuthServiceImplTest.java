@@ -212,6 +212,96 @@ class AuthServiceImplTest {
                 .verify();
     }
 
+    // ── getProfile ────────────────────────────────────────────────────────────
+
+    @Test
+    void getProfile_withActiveUser_returnsEmailPlanAndCreatedAt() {
+        User user = activeUser();
+        when(userRepository.findById(user.getId())).thenReturn(Mono.just(user));
+
+        StepVerifier.create(authService.getProfile(user.getId()))
+                .assertNext(p -> {
+                    assertThat(p.getId()).isEqualTo(user.getId());
+                    assertThat(p.getEmail()).isEqualTo("user@example.com");
+                    assertThat(p.getPlan()).isEqualTo("free");
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void getProfile_withUnknownId_throwsUserNotFound() {
+        UUID id = UUID.randomUUID();
+        when(userRepository.findById(id)).thenReturn(Mono.empty());
+
+        StepVerifier.create(authService.getProfile(id))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.AUTH_USER_NOT_FOUND)
+                .verify();
+    }
+
+    @Test
+    void getProfile_withSoftDeletedUser_throwsUserNotFound() {
+        User deleted = activeUser();
+        deleted.setDeletedAt(OffsetDateTime.now());
+        when(userRepository.findById(deleted.getId())).thenReturn(Mono.just(deleted));
+
+        StepVerifier.create(authService.getProfile(deleted.getId()))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.AUTH_USER_NOT_FOUND)
+                .verify();
+    }
+
+    // ── updateProfile ─────────────────────────────────────────────────────────
+
+    @Test
+    void updateProfile_withSameEmail_skipsDbWriteAndReturnsProfile() {
+        User user = activeUser();
+        when(userRepository.findById(user.getId())).thenReturn(Mono.just(user));
+
+        StepVerifier.create(authService.updateProfile(user.getId(),
+                        new com.syncly.synclyapisource.auth.dto.UpdateProfileRequest() {{
+                            setEmail("user@example.com"); // same as current
+                        }}))
+                .assertNext(p -> assertThat(p.getEmail()).isEqualTo("user@example.com"))
+                .verifyComplete();
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void updateProfile_withNewEmail_checksDuplicateAndSaves() {
+        User user = activeUser();
+        when(userRepository.findById(user.getId())).thenReturn(Mono.just(user));
+        when(userRepository.existsByEmail("new@example.com")).thenReturn(Mono.just(false));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> Mono.just(inv.getArgument(0)));
+
+        var req = new com.syncly.synclyapisource.auth.dto.UpdateProfileRequest();
+        req.setEmail("new@example.com");
+
+        StepVerifier.create(authService.updateProfile(user.getId(), req))
+                .assertNext(p -> assertThat(p.getEmail()).isEqualTo("new@example.com"))
+                .verifyComplete();
+
+        verify(userRepository).save(argThat(u -> "new@example.com".equals(u.getEmail())));
+    }
+
+    @Test
+    void updateProfile_withTakenEmail_throwsEmailAlreadyExists() {
+        User user = activeUser();
+        when(userRepository.findById(user.getId())).thenReturn(Mono.just(user));
+        when(userRepository.existsByEmail("taken@example.com")).thenReturn(Mono.just(true));
+
+        var req = new com.syncly.synclyapisource.auth.dto.UpdateProfileRequest();
+        req.setEmail("taken@example.com");
+
+        StepVerifier.create(authService.updateProfile(user.getId(), req))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.AUTH_EMAIL_ALREADY_EXISTS)
+                .verify();
+
+        verify(userRepository, never()).save(any());
+    }
+
     // ── helpers ───────────────────────────────────────────────────────────────
 
     private User activeUser() {

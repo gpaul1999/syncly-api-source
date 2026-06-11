@@ -128,17 +128,18 @@ public class WebhookServiceImpl implements WebhookService {
         }
 
         return webhookEventRepository.findByPlatformAndEventId(platform.name(), parsed.eventId())
-                .flatMap(existing -> {
-                    log.debug("Duplicate webhook event {}/{}, skipping", platform, parsed.eventId());
-                    return Mono.<Void>empty();
-                })
-                .switchIfEmpty(Mono.defer(() ->
-                        saveWebhookEvent(platform, parsed, null)
-                                .flatMap(savedEvent -> Mono.fromRunnable(() ->
-                                        enqueueOrderSync(platform, parsed, savedEvent.getId())
-                                ).subscribeOn(Schedulers.boundedElastic()))
-                                .then()
-                ));
+                .hasElement()
+                .flatMap(isDuplicate -> {
+                    if (isDuplicate) {
+                        log.debug("Duplicate webhook event {}/{}, skipping", platform, parsed.eventId());
+                        return Mono.<Void>empty();
+                    }
+                    return saveWebhookEvent(platform, parsed, null)
+                            .flatMap(savedEvent -> Mono.fromRunnable(() ->
+                                    enqueueOrderSync(platform, parsed, savedEvent.getId())
+                            ).subscribeOn(Schedulers.boundedElastic()))
+                            .then();
+                });
     }
 
     private Mono<WebhookEvent> saveWebhookEvent(Platform platform, WebhookPayload parsed, UUID id) {
