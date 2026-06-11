@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public interface ProductService {
 
-    Flux<ProductResponse> getProducts(UUID userId);
+    Mono<ProductPage> getProducts(UUID userId, ProductListFilter filter);
 
     Mono<ProductResponse> getProduct(UUID productId, UUID userId);
 

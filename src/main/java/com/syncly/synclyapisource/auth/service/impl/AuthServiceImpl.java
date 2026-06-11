@@ -1,9 +1,6 @@
 package com.syncly.synclyapisource.auth.service.impl;
 
-import com.syncly.synclyapisource.auth.dto.ChangePasswordRequest;
-import com.syncly.synclyapisource.auth.dto.LoginRequest;
-import com.syncly.synclyapisource.auth.dto.RegisterRequest;
-import com.syncly.synclyapisource.auth.dto.TokenResponse;
+import com.syncly.synclyapisource.auth.dto.*;
 import com.syncly.synclyapisource.auth.entity.User;
 import com.syncly.synclyapisource.auth.repository.UserRepository;
 import com.syncly.synclyapisource.auth.security.JwtUtil;
@@ -80,6 +77,36 @@ public class AuthServiceImpl implements AuthService {
                     return userRepository.save(user);
                 })
                 .then();
+    }
+
+    @Override
+    public Mono<UserProfileResponse> getProfile(UUID userId) {
+        return userRepository.findById(userId)
+                .filter(u -> u.getDeletedAt() == null)
+                .switchIfEmpty(Mono.error(new AppException(ErrorCode.AUTH_USER_NOT_FOUND)))
+                .map(UserProfileResponse::from);
+    }
+
+    @Override
+    public Mono<UserProfileResponse> updateProfile(UUID userId, UpdateProfileRequest request) {
+        return userRepository.findById(userId)
+                .filter(u -> u.getDeletedAt() == null)
+                .switchIfEmpty(Mono.error(new AppException(ErrorCode.AUTH_USER_NOT_FOUND)))
+                .flatMap(user -> {
+                    if (user.getEmail().equalsIgnoreCase(request.getEmail())) {
+                        return Mono.just(user);
+                    }
+                    return userRepository.existsByEmail(request.getEmail())
+                            .flatMap(exists -> {
+                                if (exists) {
+                                    return Mono.error(new AppException(ErrorCode.AUTH_EMAIL_ALREADY_EXISTS));
+                                }
+                                user.setEmail(request.getEmail());
+                                user.setUpdatedAt(OffsetDateTime.now());
+                                return userRepository.save(user);
+                            });
+                })
+                .map(UserProfileResponse::from);
     }
 
     private TokenResponse buildTokenResponse(User user) {

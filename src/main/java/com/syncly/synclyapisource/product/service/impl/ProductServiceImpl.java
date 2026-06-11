@@ -2,6 +2,7 @@ package com.syncly.synclyapisource.product.service.impl;
 
 import com.syncly.synclyapisource.common.exception.AppException;
 import com.syncly.synclyapisource.common.exception.ErrorCode;
+import com.syncly.synclyapisource.common.response.MetaData;
 import com.syncly.synclyapisource.inventory.repository.InventoryRepository;
 import com.syncly.synclyapisource.inventory.dto.InventoryResponse;
 import com.syncly.synclyapisource.product.dto.*;
@@ -16,7 +17,12 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -29,13 +35,39 @@ public class ProductServiceImpl implements ProductService {
     private final ShopRepository shopRepository;
 
     @Override
-    public Flux<ProductResponse> getProducts(UUID userId) {
-        return productRepository.findByUserIdAndDeletedAtIsNull(userId)
-                .flatMap(product ->
-                        inventoryRepository.findByProductId(product.getId())
-                                .map(InventoryResponse::from)
-                                .map(inv -> ProductResponse.from(product, inv))
-                                .defaultIfEmpty(ProductResponse.from(product, null)));
+    public Mono<ProductPage> getProducts(UUID userId, ProductListFilter filter) {
+        int limit = filter.getSafeLimit();
+        int fetchLimit = limit + 1;
+
+        Flux<Product> productFlux = filter.getCursor() == null
+                ? productRepository.findPageByUserId(userId, fetchLimit)
+                : Flux.defer(() -> {
+                    CursorValues cv = decodeCursor(filter.getCursor());
+                    return productRepository.findPageByUserIdAfterCursor(
+                            userId, cv.createdAt(), cv.id(), fetchLimit);
+                });
+
+        return productFlux
+                .collectList()
+                .flatMap(products -> {
+                    boolean hasNext = products.size() > limit;
+                    List<Product> page = hasNext ? products.subList(0, limit) : products;
+                    String nextCursor = hasNext ? encodeCursor(page.get(page.size() - 1)) : null;
+
+                    return Flux.fromIterable(page)
+                            .concatMap(p -> inventoryRepository.findByProductId(p.getId())
+                                    .map(InventoryResponse::from)
+                                    .map(inv -> ProductResponse.from(p, inv))
+                                    .defaultIfEmpty(ProductResponse.from(p, null)))
+                            .collectList()
+                            .map(items -> new ProductPage(
+                                    items,
+                                    MetaData.builder()
+                                            .limit(limit)
+                                            .hasNext(hasNext)
+                                            .nextCursor(nextCursor)
+                                            .build()));
+                });
     }
 
     @Override
@@ -152,5 +184,28 @@ public class ProductServiceImpl implements ProductService {
                 .switchIfEmpty(Mono.error(new AppException(ErrorCode.SHOP_NOT_FOUND,
                         "Shop not found or not yours: " + shopId)))
                 .then();
+    }
+
+    // ── Cursor helpers ────────────────────────────────────────────────────────
+
+    private record CursorValues(OffsetDateTime createdAt, UUID id) {}
+
+    private String encodeCursor(Product product) {
+        String raw = product.getCreatedAt().toInstant().toEpochMilli() + ":" + product.getId();
+        return Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private CursorValues decodeCursor(String cursor) {
+        try {
+            String raw = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
+            int colon = raw.indexOf(':');
+            long millis = Long.parseLong(raw.substring(0, colon));
+            UUID id = UUID.fromString(raw.substring(colon + 1));
+            return new CursorValues(
+                    OffsetDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneOffset.UTC), id);
+        } catch (Exception e) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Invalid cursor");
+        }
     }
 }

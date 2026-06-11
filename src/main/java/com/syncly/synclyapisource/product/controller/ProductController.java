@@ -29,11 +29,11 @@ public class ProductController {
     // ── Product CRUD ──────────────────────────────────────────────────────────
 
     @GetMapping
-    public Mono<ResponseEntity<ApiResponse<List<ProductResponse>>>> list(Authentication auth) {
+    public Mono<ResponseEntity<ApiResponse<List<ProductResponse>>>> list(
+            ProductListFilter filter, Authentication auth) {
         UUID userId = userId(auth);
-        return productService.getProducts(userId)
-                .collectList()
-                .map(list -> ResponseEntity.ok(ApiResponse.success(list)));
+        return productService.getProducts(userId, filter)
+                .map(page -> ResponseEntity.ok(ApiResponse.success(page.getItems(), page.getMeta())));
     }
 
     @GetMapping("/{id}")
