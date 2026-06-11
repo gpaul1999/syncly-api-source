@@ -14,6 +14,8 @@ public enum ErrorCode {
     AUTH_TOKEN_INVALID("AUTH_TOKEN_INVALID", "Invalid token", HttpStatus.UNAUTHORIZED),
     AUTH_EMAIL_ALREADY_EXISTS("AUTH_EMAIL_ALREADY_EXISTS", "Email already exists", HttpStatus.CONFLICT),
     AUTH_USER_NOT_FOUND("AUTH_USER_NOT_FOUND", "User not found", HttpStatus.NOT_FOUND),
+    AUTH_WRONG_CURRENT_PASSWORD("AUTH_WRONG_CURRENT_PASSWORD", "Current password is incorrect", HttpStatus.UNPROCESSABLE_ENTITY),
+    AUTH_SAME_PASSWORD("AUTH_SAME_PASSWORD", "New password must differ from current password", HttpStatus.UNPROCESSABLE_ENTITY),
 
     // Shop
     SHOP_NOT_FOUND("SHOP_NOT_FOUND", "Shop not found", HttpStatus.NOT_FOUND),
@@ -42,6 +44,7 @@ public enum ErrorCode {
     SHIPMENT_CANNOT_CANCEL("SHIPMENT_CANNOT_CANCEL", "Shipment cannot be cancelled in its current state", HttpStatus.CONFLICT),
     SHIPMENT_CARRIER_ERROR("SHIPMENT_CARRIER_ERROR", "Carrier API returned an error", HttpStatus.BAD_GATEWAY),
     SHIPMENT_CARRIER_NOT_CONFIGURED("SHIPMENT_CARRIER_NOT_CONFIGURED", "Carrier is not configured", HttpStatus.BAD_REQUEST),
+    SHIPMENT_WEBHOOK_INVALID_SIGNATURE("SHIPMENT_WEBHOOK_INVALID_SIGNATURE", "Webhook signature is invalid", HttpStatus.UNAUTHORIZED),
 
     // OAuth
     OAUTH_STATE_INVALID("OAUTH_STATE_INVALID", "Invalid or expired OAuth state", HttpStatus.BAD_REQUEST),

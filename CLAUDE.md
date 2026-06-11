@@ -77,9 +77,30 @@ src/main/java/com/syncly/synclyapisource/
 │   ├── entity/          WebhookEvent (R2DBC)
 │   ├── repository/      WebhookEventRepository
 │   └── service/         WebhookService + impl (validate sig + dedup + enqueue)
-├── inventory/           (chưa implement)
-├── product/             (chưa implement)
-└── shipment/            (chưa implement)
+├── inventory/
+│   ├── entity/          Inventory, InventoryLog (R2DBC)
+│   ├── repository/      InventoryRepository, InventoryLogRepository
+│   ├── dto/             InventoryResponse, SetInventoryRequest, AdjustInventoryRequest
+│   └── service/         InventoryService + impl, InventoryEventHandler (hook vào order sync)
+│   (APIs exposed qua ProductController: GET/PUT /api/v1/products/{id}/inventory)
+├── product/
+│   ├── entity/          Product, ProductMapping (R2DBC)
+│   ├── repository/      ProductRepository, ProductMappingRepository
+│   ├── dto/             ProductRequest/Response, ProductMappingRequest/Response
+│   ├── controller/      ProductController (CRUD + inventory + mapping endpoints)
+│   └── service/         ProductService + impl
+└── shipment/
+    ├── entity/          Shipment, ShipmentStatusHistory (R2DBC)
+    ├── repository/      ShipmentRepository, ShipmentStatusHistoryRepository
+    ├── enums/           ShipmentCarrier (GHN, GHTK), ShipmentStatus
+    ├── dto/             CreateShipmentRequest, ShipmentResponse, TrackingResponse, ShipmentOrder,
+    │                    ShipmentCreationResult, GhnWebhookPayload, GhtkWebhookPayload
+    ├── config/          ShipmentProperties (GHN token/shopId/webhookSecret, GHTK token/webhookSecret)
+    ├── provider/        ShipmentProvider interface, GhnShipmentProvider, GhtkShipmentProvider
+    ├── scheduler/       ShipmentTrackingScheduler (poll mỗi 30 phút)
+    ├── controller/      ShipmentController (CRUD + sync + cancel + label)
+    │                    ShipmentWebhookController (POST /api/v1/webhooks/shipment/{ghn,ghtk})
+    └── service/         ShipmentService + impl
 
 src/main/resources/
 ├── application.yml
@@ -166,6 +187,7 @@ CREATE INDEX idx_{table}_{columns} ON {table}({col1}, {col2}) WHERE deleted_at I
 | Inventory management | ✅ | Product CRUD, ProductMapping, Inventory set/adjust, pessimistic lock reserve/release/deduct |
 | Notifications (Telegram/Zalo) | ✅ | NotificationChannel interface, Telegram+Zalo+Email channels, low-stock + order event hooks |
 | Reports | ✅ | Dashboard, revenue series, order stats, top products, inventory overview |
+| Shipment | ✅ | GHN + GHTK providers, create/cancel/track, webhook handler (GHN+GHTK), poll scheduler 30 min |
 
 ---
 

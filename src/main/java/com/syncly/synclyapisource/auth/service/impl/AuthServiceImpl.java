@@ -1,5 +1,6 @@
 package com.syncly.synclyapisource.auth.service.impl;
 
+import com.syncly.synclyapisource.auth.dto.ChangePasswordRequest;
 import com.syncly.synclyapisource.auth.dto.LoginRequest;
 import com.syncly.synclyapisource.auth.dto.RegisterRequest;
 import com.syncly.synclyapisource.auth.dto.TokenResponse;
@@ -61,6 +62,24 @@ public class AuthServiceImpl implements AuthService {
                 .filter(user -> user.getDeletedAt() == null)
                 .map(this::buildTokenResponse)
                 .switchIfEmpty(Mono.error(new AppException(ErrorCode.AUTH_TOKEN_INVALID)));
+    }
+
+    @Override
+    public Mono<Void> changePassword(UUID userId, ChangePasswordRequest request) {
+        if (request.getCurrentPassword().equals(request.getNewPassword())) {
+            return Mono.error(new AppException(ErrorCode.AUTH_SAME_PASSWORD));
+        }
+        return userRepository.findById(userId)
+                .switchIfEmpty(Mono.error(new AppException(ErrorCode.AUTH_USER_NOT_FOUND)))
+                .flatMap(user -> {
+                    if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
+                        return Mono.error(new AppException(ErrorCode.AUTH_WRONG_CURRENT_PASSWORD));
+                    }
+                    user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+                    user.setUpdatedAt(OffsetDateTime.now());
+                    return userRepository.save(user);
+                })
+                .then();
     }
 
     private TokenResponse buildTokenResponse(User user) {

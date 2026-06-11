@@ -1,5 +1,6 @@
 package com.syncly.synclyapisource.auth.service;
 
+import com.syncly.synclyapisource.auth.dto.ChangePasswordRequest;
 import com.syncly.synclyapisource.auth.dto.LoginRequest;
 import com.syncly.synclyapisource.auth.dto.RegisterRequest;
 import com.syncly.synclyapisource.auth.dto.TokenResponse;
@@ -151,6 +152,63 @@ class AuthServiceImplTest {
         StepVerifier.create(authService.refreshToken("token"))
                 .expectErrorMatches(e -> e instanceof AppException &&
                         ((AppException) e).getErrorCode() == ErrorCode.AUTH_TOKEN_INVALID)
+                .verify();
+    }
+
+    // ── changePassword ────────────────────────────────────────────────────────
+
+    @Test
+    void changePassword_withCorrectCurrentPassword_updatesHash() {
+        User user = activeUser();
+        when(userRepository.findById(user.getId())).thenReturn(Mono.just(user));
+        when(passwordEncoder.matches("oldPass1", "hashed")).thenReturn(true);
+        when(passwordEncoder.encode("newPass1")).thenReturn("new-hashed");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> Mono.just(inv.getArgument(0)));
+
+        StepVerifier.create(authService.changePassword(user.getId(),
+                        new ChangePasswordRequest("oldPass1", "newPass1")))
+                .verifyComplete();
+
+        verify(userRepository).save(argThat(u -> "new-hashed".equals(u.getPasswordHash())));
+    }
+
+    @Test
+    void changePassword_withWrongCurrentPassword_throwsWrongCurrentPassword() {
+        User user = activeUser();
+        when(userRepository.findById(user.getId())).thenReturn(Mono.just(user));
+        when(passwordEncoder.matches("wrongPass", "hashed")).thenReturn(false);
+
+        StepVerifier.create(authService.changePassword(user.getId(),
+                        new ChangePasswordRequest("wrongPass", "newPass1")))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.AUTH_WRONG_CURRENT_PASSWORD)
+                .verify();
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void changePassword_withSamePassword_throwsAuthSamePassword() {
+        User user = activeUser();
+
+        StepVerifier.create(authService.changePassword(user.getId(),
+                        new ChangePasswordRequest("samePass1", "samePass1")))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.AUTH_SAME_PASSWORD)
+                .verify();
+
+        verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    void changePassword_withUnknownUserId_throwsUserNotFound() {
+        UUID ghostId = UUID.randomUUID();
+        when(userRepository.findById(ghostId)).thenReturn(Mono.empty());
+
+        StepVerifier.create(authService.changePassword(ghostId,
+                        new ChangePasswordRequest("oldPass1", "newPass1")))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.AUTH_USER_NOT_FOUND)
                 .verify();
     }
 
