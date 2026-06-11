@@ -17,7 +17,6 @@ spring:
     user: ${DB_USER:syncly}
     password: ${DB_PASSWORD:syncly_pass}
     locations: classpath:db/migration
-    baseline-on-migrate: true
 
   data:
     redis:
