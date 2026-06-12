@@ -258,6 +258,278 @@ class ShipmentServiceImplTest {
         verify(shipmentRepository).save(argThat(s -> "https://label.url".equals(s.getLabelUrl())));
     }
 
+    // ── getShipment ───────────────────────────────────────────────────────────
+
+    @Test
+    void getShipment_found_returnsShipment() {
+        Shipment shipment = shipment(shipmentId, orderId, shopId, "CREATED");
+
+        when(shipmentRepository.findByIdAndDeletedAtIsNull(shipmentId)).thenReturn(Mono.just(shipment));
+        when(shopRepository.findById(shopId)).thenReturn(Mono.just(shop(shopId, userId)));
+
+        StepVerifier.create(service.getShipment(shipmentId, userId))
+                .assertNext(r -> {
+                    assertThat(r.getId()).isEqualTo(shipmentId);
+                    assertThat(r.getStatus()).isEqualTo("CREATED");
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void getShipment_notFound_throwsShipmentNotFound() {
+        when(shipmentRepository.findByIdAndDeletedAtIsNull(shipmentId)).thenReturn(Mono.empty());
+
+        StepVerifier.create(service.getShipment(shipmentId, userId))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.SHIPMENT_NOT_FOUND)
+                .verify();
+    }
+
+    @Test
+    void getShipment_notOwner_throwsForbidden() {
+        Shipment shipment = shipment(shipmentId, orderId, shopId, "CREATED");
+        UUID otherUser = UUID.randomUUID();
+
+        when(shipmentRepository.findByIdAndDeletedAtIsNull(shipmentId)).thenReturn(Mono.just(shipment));
+        when(shopRepository.findById(shopId)).thenReturn(Mono.just(shop(shopId, otherUser)));
+
+        StepVerifier.create(service.getShipment(shipmentId, userId))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.FORBIDDEN)
+                .verify();
+    }
+
+    // ── getShipmentByOrder ────────────────────────────────────────────────────
+
+    @Test
+    void getShipmentByOrder_found_returnsShipment() {
+        Order order = order(orderId, shopId);
+        Shipment shipment = shipment(shipmentId, orderId, shopId, "IN_TRANSIT");
+
+        when(orderRepository.findById(orderId)).thenReturn(Mono.just(order));
+        when(shopRepository.findById(shopId)).thenReturn(Mono.just(shop(shopId, userId)));
+        when(shipmentRepository.findByOrderIdAndDeletedAtIsNull(orderId)).thenReturn(Mono.just(shipment));
+
+        StepVerifier.create(service.getShipmentByOrder(orderId, userId))
+                .assertNext(r -> assertThat(r.getOrderId()).isEqualTo(orderId))
+                .verifyComplete();
+    }
+
+    @Test
+    void getShipmentByOrder_orderNotFound_throwsOrderNotFound() {
+        when(orderRepository.findById(orderId)).thenReturn(Mono.empty());
+
+        StepVerifier.create(service.getShipmentByOrder(orderId, userId))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.ORDER_NOT_FOUND)
+                .verify();
+    }
+
+    @Test
+    void getShipmentByOrder_notOrderOwner_throwsForbidden() {
+        Order order = order(orderId, shopId);
+        UUID otherUser = UUID.randomUUID();
+
+        when(orderRepository.findById(orderId)).thenReturn(Mono.just(order));
+        when(shopRepository.findById(shopId)).thenReturn(Mono.just(shop(shopId, otherUser)));
+
+        StepVerifier.create(service.getShipmentByOrder(orderId, userId))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.FORBIDDEN)
+                .verify();
+    }
+
+    @Test
+    void getShipmentByOrder_noShipmentForOrder_throwsShipmentNotFound() {
+        Order order = order(orderId, shopId);
+
+        when(orderRepository.findById(orderId)).thenReturn(Mono.just(order));
+        when(shopRepository.findById(shopId)).thenReturn(Mono.just(shop(shopId, userId)));
+        when(shipmentRepository.findByOrderIdAndDeletedAtIsNull(orderId)).thenReturn(Mono.empty());
+
+        StepVerifier.create(service.getShipmentByOrder(orderId, userId))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.SHIPMENT_NOT_FOUND)
+                .verify();
+    }
+
+    // ── listShipments ─────────────────────────────────────────────────────────
+
+    @Test
+    void listShipments_withShops_returnsShipments() {
+        Shipment s1 = shipment(UUID.randomUUID(), orderId, shopId, "CREATED");
+        Shipment s2 = shipment(UUID.randomUUID(), orderId, shopId, "IN_TRANSIT");
+
+        when(shopRepository.findByUserIdAndDeletedAtIsNull(userId))
+                .thenReturn(Flux.just(shop(shopId, userId)));
+        when(shipmentRepository.findByShopIdInAndDeletedAtIsNull(any()))
+                .thenReturn(Flux.just(s1, s2));
+
+        StepVerifier.create(service.listShipments(userId).collectList())
+                .assertNext(list -> assertThat(list).hasSize(2))
+                .verifyComplete();
+    }
+
+    @Test
+    void listShipments_noShops_returnsEmpty() {
+        when(shopRepository.findByUserIdAndDeletedAtIsNull(userId)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.listShipments(userId))
+                .verifyComplete();
+
+        verifyNoInteractions(shipmentRepository);
+    }
+
+    // ── cancelShipment — additional ───────────────────────────────────────────
+
+    @Test
+    void cancelShipment_notOwner_throwsForbidden() {
+        Shipment shipment = shipment(shipmentId, orderId, shopId, "CREATED");
+        UUID otherUser = UUID.randomUUID();
+
+        when(shipmentRepository.findByIdAndDeletedAtIsNull(shipmentId)).thenReturn(Mono.just(shipment));
+        when(shopRepository.findById(shopId)).thenReturn(Mono.just(shop(shopId, otherUser)));
+
+        StepVerifier.create(service.cancelShipment(shipmentId, userId))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.FORBIDDEN)
+                .verify();
+    }
+
+    // ── createShipment — unsupported carrier ──────────────────────────────────
+
+    @Test
+    void createShipment_unsupportedCarrier_throwsPlatformNotSupported() {
+        // resolveProvider throws synchronously before a Mono is constructed, wrap in defer
+        StepVerifier.create(Mono.defer(() -> service.createShipment(userId, createRequest(orderId, ShipmentCarrier.GHTK))))
+                .expectErrorMatches(e -> e instanceof AppException &&
+                        ((AppException) e).getErrorCode() == ErrorCode.PLATFORM_NOT_SUPPORTED)
+                .verify();
+    }
+
+    // ── applyCarrierStatus ────────────────────────────────────────────────────
+
+    @Test
+    void applyCarrierStatus_statusChanged_savesAndWritesHistory() {
+        Shipment shipment = shipment(shipmentId, orderId, shopId, "CREATED");
+
+        when(shipmentRepository.findByCarrierAndTrackingCodeAndDeletedAtIsNull("GHN", "GHN-001"))
+                .thenReturn(Mono.just(shipment));
+        when(shipmentRepository.save(any())).thenAnswer(i -> Mono.just(i.getArgument(0)));
+        when(historyRepository.save(any())).thenAnswer(i -> Mono.just(i.getArgument(0)));
+
+        StepVerifier.create(service.applyCarrierStatus("GHN", "GHN-001", "DELIVERING", "webhook"))
+                .verifyComplete();
+
+        verify(shipmentRepository).save(argThat(s -> "OUT_FOR_DELIVERY".equals(s.getStatus())));
+        verify(historyRepository).save(argThat(h ->
+                "CREATED".equals(h.getFromStatus()) && "OUT_FOR_DELIVERY".equals(h.getToStatus())));
+    }
+
+    @Test
+    void applyCarrierStatus_statusUnchanged_idempotent_noSave() {
+        // GHN "READY_TO_PICK" maps to CREATED — shipment already CREATED → no-op
+        Shipment shipment = shipment(shipmentId, orderId, shopId, "CREATED");
+
+        when(shipmentRepository.findByCarrierAndTrackingCodeAndDeletedAtIsNull("GHN", "GHN-001"))
+                .thenReturn(Mono.just(shipment));
+
+        StepVerifier.create(service.applyCarrierStatus("GHN", "GHN-001", "READY_TO_PICK", "webhook"))
+                .verifyComplete();
+
+        verify(shipmentRepository, never()).save(any());
+        verifyNoInteractions(historyRepository);
+    }
+
+    @Test
+    void applyCarrierStatus_unknownTrackingCode_completesWithoutError() {
+        when(shipmentRepository.findByCarrierAndTrackingCodeAndDeletedAtIsNull("GHN", "UNKNOWN"))
+                .thenReturn(Mono.empty());
+
+        StepVerifier.create(service.applyCarrierStatus("GHN", "UNKNOWN", "DELIVERING", "webhook"))
+                .verifyComplete();
+
+        verify(shipmentRepository, never()).save(any());
+    }
+
+    @Test
+    void applyCarrierStatus_ghtkStatus5_mapsToDelivered() {
+        Shipment shipment = shipment(shipmentId, orderId, shopId, "IN_TRANSIT");
+        shipment.setCarrier("GHTK");
+
+        when(shipmentRepository.findByCarrierAndTrackingCodeAndDeletedAtIsNull("GHTK", "GHTK-001"))
+                .thenReturn(Mono.just(shipment));
+        when(shipmentRepository.save(any())).thenAnswer(i -> Mono.just(i.getArgument(0)));
+        when(historyRepository.save(any())).thenAnswer(i -> Mono.just(i.getArgument(0)));
+
+        StepVerifier.create(service.applyCarrierStatus("GHTK", "GHTK-001", "5", "webhook"))
+                .verifyComplete();
+
+        verify(shipmentRepository).save(argThat(s -> "DELIVERED".equals(s.getStatus())));
+    }
+
+    // ── syncAllActiveShipments ────────────────────────────────────────────────
+
+    @Test
+    void syncAllActiveShipments_statusChanged_savesAllAndContinues() {
+        Shipment s1 = shipment(UUID.randomUUID(), orderId, shopId, "CREATED");
+        Shipment s2 = shipment(UUID.randomUUID(), orderId, shopId, "PICKED_UP");
+        TrackingResponse delivering = TrackingResponse.builder()
+                .trackingCode("GHN-001").currentStatus("DELIVERING").build();
+
+        when(shipmentRepository.findByStatusInAndDeletedAtIsNull(any()))
+                .thenReturn(Flux.just(s1, s2));
+        when(ghnProvider.getTracking("GHN-001")).thenReturn(Mono.just(delivering));
+        when(shipmentRepository.save(any())).thenAnswer(i -> Mono.just(i.getArgument(0)));
+        when(historyRepository.save(any())).thenAnswer(i -> Mono.just(i.getArgument(0)));
+
+        StepVerifier.create(service.syncAllActiveShipments())
+                .verifyComplete();
+
+        verify(shipmentRepository, times(2)).save(argThat(s -> "OUT_FOR_DELIVERY".equals(s.getStatus())));
+    }
+
+    @Test
+    void syncAllActiveShipments_providerError_skipsShipmentAndContinues() {
+        Shipment s1 = shipment(UUID.randomUUID(), orderId, shopId, "CREATED");
+        Shipment s2 = shipment(UUID.randomUUID(), orderId, shopId, "PICKED_UP");
+        TrackingResponse ok = TrackingResponse.builder()
+                .trackingCode("GHN-001").currentStatus("DELIVERING").build();
+
+        when(shipmentRepository.findByStatusInAndDeletedAtIsNull(any()))
+                .thenReturn(Flux.just(s1, s2));
+        // s1 fails, s2 succeeds
+        when(ghnProvider.getTracking("GHN-001"))
+                .thenReturn(Mono.error(new RuntimeException("timeout")))
+                .thenReturn(Mono.just(ok));
+        when(shipmentRepository.save(any())).thenAnswer(i -> Mono.just(i.getArgument(0)));
+        when(historyRepository.save(any())).thenAnswer(i -> Mono.just(i.getArgument(0)));
+
+        StepVerifier.create(service.syncAllActiveShipments())
+                .verifyComplete();
+
+        // Only s2 should be saved
+        verify(shipmentRepository, times(1)).save(any());
+    }
+
+    @Test
+    void syncAllActiveShipments_statusUnchanged_noSave() {
+        Shipment shipment = shipment(shipmentId, orderId, shopId, "CREATED");
+        // GHN "READY_TO_PICK" maps to CREATED — no change
+        TrackingResponse same = TrackingResponse.builder()
+                .trackingCode("GHN-001").currentStatus("READY_TO_PICK").build();
+
+        when(shipmentRepository.findByStatusInAndDeletedAtIsNull(any()))
+                .thenReturn(Flux.just(shipment));
+        when(ghnProvider.getTracking("GHN-001")).thenReturn(Mono.just(same));
+
+        StepVerifier.create(service.syncAllActiveShipments())
+                .verifyComplete();
+
+        verify(shipmentRepository, never()).save(any());
+        verifyNoInteractions(historyRepository);
+    }
+
     // ── helpers ───────────────────────────────────────────────────────────────
 
     private Order order(UUID id, UUID shopId) {
