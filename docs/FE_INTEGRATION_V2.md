@@ -10,6 +10,7 @@
 | Thay đổi | Ảnh hưởng |
 |---|---|
 | `GET /api/v1/products` — cursor pagination | Breaking: response có thêm `meta`, không còn trả all |
+| `GET /api/v1/orders` — cursor pagination | Breaking: response có thêm `meta`, không còn trả all |
 | `GET /api/v1/users/me` — mới | FE cần dùng để hiện profile |
 | `PUT /api/v1/users/me` — mới | Cho phép đổi email |
 | Rate limiting — mới | FE phải handle `429` và đọc `Retry-After` |
@@ -151,7 +152,98 @@ async function loadMore() {
 
 ---
 
-## 3. Rate Limiting (mới)
+## 3. Order Pagination (thay đổi breaking)
+
+`GET /api/v1/orders` **đã thay đổi** — không còn trả toàn bộ danh sách, thay bằng cursor-based pagination.
+
+### Request
+
+```
+GET /api/v1/orders?limit=50&status=PENDING&from=2026-01-01T00:00:00Z&to=2026-06-30T23:59:59Z&cursor=<opaque>
+Authorization: Bearer <accessToken>
+```
+
+**Query params:**
+
+| Param | Type | Default | Max | Mô tả |
+|---|---|---|---|---|
+| `limit` | int | 50 | 200 | Số đơn hàng mỗi trang |
+| `cursor` | string | — | — | Cursor từ response trước, bỏ trống để lấy trang đầu |
+| `status` | string | — | — | Lọc theo trạng thái: `PENDING`, `CONFIRMED`, `SHIPPING`, `DELIVERED`, `CANCELLED`, ... |
+| `from` | ISO 8601 | — | — | Lọc đơn từ ngày (VD: `2026-01-01T00:00:00Z`) |
+| `to` | ISO 8601 | — | — | Lọc đơn đến ngày (VD: `2026-06-30T23:59:59Z`) |
+
+> `status`, `from`, `to` có thể dùng độc lập hoặc kết hợp với nhau. Cursor hoạt động chính xác với mọi combo filter.
+
+### Response `200`
+
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "shopId": "uuid",
+      "platformOrderId": "SPX-123456789",
+      "status": "CONFIRMED",
+      "totalAmount": 350000,
+      "currency": "VND",
+      "buyerName": "Nguyen Van A",
+      "buyerPhone": "0901234567",
+      "shippingAddress": "123 Đường ABC, Phường 1, Quận 1, TP.HCM",
+      "paymentMethod": "COD",
+      "note": null,
+      "platformCreatedAt": "2026-06-10T08:00:00Z",
+      "createdAt": "2026-06-10T08:01:00Z",
+      "updatedAt": "2026-06-10T08:01:00Z",
+      "items": [
+        {
+          "id": "uuid",
+          "productName": "Áo thun trắng M",
+          "platformSku": "AT-TRANG-M",
+          "quantity": 2,
+          "unitPrice": 150000,
+          "totalPrice": 300000
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "limit": 50,
+    "hasNext": true,
+    "nextCursor": "MTc0OTgwMDAwMDAwMDp1dWlk..."
+  }
+}
+```
+
+> **Cursor là opaque string** — không parse, không tự tạo. Chỉ lấy từ `meta.nextCursor` và truyền vào request tiếp theo.  
+> Khi `meta.hasNext = false` hoặc `meta.nextCursor = null` thì đã hết dữ liệu.
+
+### Cách phân trang + filter kết hợp
+
+```typescript
+async function fetchOrders(status?: string, from?: string, to?: string) {
+  const results = [];
+  let cursor: string | null = null;
+
+  do {
+    const params = new URLSearchParams({ limit: '50' });
+    if (cursor) params.set('cursor', cursor);
+    if (status) params.set('status', status);
+    if (from)   params.set('from', from);
+    if (to)     params.set('to', to);
+
+    const res = await api.get(`/api/v1/orders?${params}`);
+    results.push(...res.data.data);
+    cursor = res.data.meta.hasNext ? res.data.meta.nextCursor : null;
+  } while (cursor);
+
+  return results;
+}
+```
+
+---
+
+## 4. Rate Limiting (mới)
 
 Mọi endpoint đều có rate limit theo IP:
 
@@ -201,7 +293,7 @@ if (err.response?.status === 429) {
 
 ---
 
-## 4. Idempotency Key (mới)
+## 5. Idempotency Key (mới)
 
 Dùng để tránh duplicate khi mạng không ổn định (FE retry một request đã thành công).
 
@@ -279,7 +371,7 @@ async function createProductWithRetry(data: ProductRequest) {
 
 ---
 
-## 5. Error codes mới
+## 6. Error codes mới
 
 Cập nhật vào bảng Error Codes ở Section 9 của FE_INTEGRATION.md:
 
@@ -292,7 +384,7 @@ Cập nhật vào bảng Error Codes ở Section 9 của FE_INTEGRATION.md:
 
 ---
 
-## 6. Bảng tổng hợp headers quan trọng
+## 7. Bảng tổng hợp headers quan trọng
 
 ### Request headers
 
