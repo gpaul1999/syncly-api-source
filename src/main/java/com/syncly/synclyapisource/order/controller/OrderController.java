@@ -22,7 +22,7 @@ public class OrderController {
 
     /**
      * GET /api/v1/orders
-     * Optional query params: status, from, to, limit
+     * Query params: status, from, to, limit, cursor
      */
     @GetMapping
     public Mono<ResponseEntity<ApiResponse<List<OrderResponse>>>> listOrders(
@@ -31,8 +31,7 @@ public class OrderController {
 
         UUID userId = UUID.fromString(auth.getName());
         return orderQueryService.getOrders(userId, filter)
-                .collectList()
-                .map(orders -> ResponseEntity.ok(ApiResponse.success(orders)));
+                .map(page -> ResponseEntity.ok(ApiResponse.success(page.getItems(), page.getMeta())));
     }
 
     /**

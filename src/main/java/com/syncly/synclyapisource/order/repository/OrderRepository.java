@@ -7,44 +7,104 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
-import java.util.Collection;
 import java.util.UUID;
 
 public interface OrderRepository extends R2dbcRepository<Order, UUID> {
 
     Mono<Order> findByShopIdAndPlatformOrderId(UUID shopId, String platformOrderId);
 
-    Flux<Order> findByShopIdInOrderByCreatedAtDesc(Collection<UUID> shopIds);
+    // ── No filter ─────────────────────────────────────────────────────────────
 
     @Query("""
-            SELECT o.* FROM orders o
-            WHERE o.shop_id = ANY(:shopIds)
-              AND o.status = :status
-            ORDER BY o.created_at DESC
+            SELECT * FROM orders
+            WHERE shop_id = ANY(:shopIds)
+            ORDER BY created_at DESC, id DESC
             LIMIT :limit
             """)
-    Flux<Order> findByShopIdInAndStatusOrderByCreatedAt(UUID[] shopIds, String status, int limit);
+    Flux<Order> findFirstPage(UUID[] shopIds, int limit);
 
     @Query("""
-            SELECT o.* FROM orders o
-            WHERE o.shop_id = ANY(:shopIds)
-              AND o.created_at >= :from
-              AND o.created_at <= :to
-            ORDER BY o.created_at DESC
+            SELECT * FROM orders
+            WHERE shop_id = ANY(:shopIds)
+              AND (created_at < :cursorCreatedAt
+                   OR (created_at = :cursorCreatedAt AND id < :cursorId))
+            ORDER BY created_at DESC, id DESC
             LIMIT :limit
             """)
-    Flux<Order> findByShopIdInAndDateRangeOrderByCreatedAt(
-            UUID[] shopIds, OffsetDateTime from, OffsetDateTime to, int limit);
+    Flux<Order> findPageAfterCursor(UUID[] shopIds, OffsetDateTime cursorCreatedAt, UUID cursorId, int limit);
+
+    // ── Status only ───────────────────────────────────────────────────────────
 
     @Query("""
-            SELECT o.* FROM orders o
-            WHERE o.shop_id = ANY(:shopIds)
-              AND o.status = :status
-              AND o.created_at >= :from
-              AND o.created_at <= :to
-            ORDER BY o.created_at DESC
+            SELECT * FROM orders
+            WHERE shop_id = ANY(:shopIds)
+              AND status = :status
+            ORDER BY created_at DESC, id DESC
             LIMIT :limit
             """)
-    Flux<Order> findByShopIdInAndStatusAndDateRangeOrderByCreatedAt(
+    Flux<Order> findFirstPageByStatus(UUID[] shopIds, String status, int limit);
+
+    @Query("""
+            SELECT * FROM orders
+            WHERE shop_id = ANY(:shopIds)
+              AND status = :status
+              AND (created_at < :cursorCreatedAt
+                   OR (created_at = :cursorCreatedAt AND id < :cursorId))
+            ORDER BY created_at DESC, id DESC
+            LIMIT :limit
+            """)
+    Flux<Order> findPageByStatusAfterCursor(
+            UUID[] shopIds, String status,
+            OffsetDateTime cursorCreatedAt, UUID cursorId, int limit);
+
+    // ── Date range only ───────────────────────────────────────────────────────
+
+    @Query("""
+            SELECT * FROM orders
+            WHERE shop_id = ANY(:shopIds)
+              AND created_at >= :from AND created_at <= :to
+            ORDER BY created_at DESC, id DESC
+            LIMIT :limit
+            """)
+    Flux<Order> findFirstPageByDateRange(UUID[] shopIds, OffsetDateTime from, OffsetDateTime to, int limit);
+
+    @Query("""
+            SELECT * FROM orders
+            WHERE shop_id = ANY(:shopIds)
+              AND created_at >= :from AND created_at <= :to
+              AND (created_at < :cursorCreatedAt
+                   OR (created_at = :cursorCreatedAt AND id < :cursorId))
+            ORDER BY created_at DESC, id DESC
+            LIMIT :limit
+            """)
+    Flux<Order> findPageByDateRangeAfterCursor(
+            UUID[] shopIds, OffsetDateTime from, OffsetDateTime to,
+            OffsetDateTime cursorCreatedAt, UUID cursorId, int limit);
+
+    // ── Status + date range ───────────────────────────────────────────────────
+
+    @Query("""
+            SELECT * FROM orders
+            WHERE shop_id = ANY(:shopIds)
+              AND status = :status
+              AND created_at >= :from AND created_at <= :to
+            ORDER BY created_at DESC, id DESC
+            LIMIT :limit
+            """)
+    Flux<Order> findFirstPageByStatusAndDateRange(
             UUID[] shopIds, String status, OffsetDateTime from, OffsetDateTime to, int limit);
+
+    @Query("""
+            SELECT * FROM orders
+            WHERE shop_id = ANY(:shopIds)
+              AND status = :status
+              AND created_at >= :from AND created_at <= :to
+              AND (created_at < :cursorCreatedAt
+                   OR (created_at = :cursorCreatedAt AND id < :cursorId))
+            ORDER BY created_at DESC, id DESC
+            LIMIT :limit
+            """)
+    Flux<Order> findPageByStatusAndDateRangeAfterCursor(
+            UUID[] shopIds, String status, OffsetDateTime from, OffsetDateTime to,
+            OffsetDateTime cursorCreatedAt, UUID cursorId, int limit);
 }
