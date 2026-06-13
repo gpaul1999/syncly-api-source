@@ -106,6 +106,7 @@ app:
 
 logging:
   level:
+    root: INFO
     com.syncly: DEBUG
-    org.springframework.r2dbc: DEBUG
-    io.r2dbc: DEBUG
+    org.springframework.r2dbc: WARN
+    io.r2dbc: WARN
