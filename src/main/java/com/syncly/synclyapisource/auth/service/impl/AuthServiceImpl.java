@@ -97,9 +97,10 @@ public class AuthServiceImpl implements AuthService {
                     String token = UUID.randomUUID().toString();
                     String key = RESET_KEY_PREFIX + token;
                     String resetLink = frontendUrl + "/reset-password?token=" + token;
+                    String name = user.getEmail().split("@")[0];
                     return redisTemplate.opsForValue()
                             .set(key, user.getId().toString(), RESET_TOKEN_TTL)
-                            .then(emailService.sendPasswordResetEmail(user.getEmail(), resetLink));
+                            .then(emailService.sendPasswordResetEmail(user.getEmail(), name, resetLink));
                 })
                 // Always return empty — do not reveal whether email exists
                 .then();

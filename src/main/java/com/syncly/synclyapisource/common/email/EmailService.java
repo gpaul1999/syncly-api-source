@@ -4,5 +4,5 @@ import reactor.core.publisher.Mono;
 
 public interface EmailService {
 
-    Mono<Void> sendPasswordResetEmail(String toEmail, String resetLink);
+    Mono<Void> sendPasswordResetEmail(String toEmail, String name, String resetLink);
 }
