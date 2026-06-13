@@ -53,9 +53,12 @@ Set both Shopee and TikTok blocks only if you connect those platforms. Leaving t
 | `SHOPEE_PARTNER_ID` | If using Shopee | Partner ID from Shopee Open Platform |
 | `SHOPEE_PARTNER_KEY` | If using Shopee | Partner Key for HMAC signature |
 | `SHOPEE_REDIRECT_URL` | If using Shopee | OAuth callback URL (e.g. `https://api.yourdomain.com/api/v1/oauth/shopee/callback`) |
+| `SHOPEE_BASE_URL` | No | `https://partner.shopeemobile.com` | Shopee API base URL. Override with `https://partner.uat.shopeemobile.com` for sandbox testing. |
 | `TIKTOK_APP_KEY` | If using TikTok | App Key from TikTok Shop Partner Center |
 | `TIKTOK_APP_SECRET` | If using TikTok | App Secret |
 | `TIKTOK_REDIRECT_URL` | If using TikTok | OAuth callback URL (e.g. `https://api.yourdomain.com/api/v1/oauth/tiktok/callback`) |
+| `TIKTOK_AUTH_BASE_URL` | No | `https://partner.tiktokshop.com` | TikTok OAuth base URL. Override for sandbox. |
+| `TIKTOK_API_BASE_URL` | No | `https://auth.tiktok-shops.com` | TikTok API base URL. Override for sandbox. |
 
 ---
 

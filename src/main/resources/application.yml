@@ -101,13 +101,13 @@ app:
       partner-id: ${SHOPEE_PARTNER_ID:}
       partner-key: ${SHOPEE_PARTNER_KEY:}
       redirect-url: ${SHOPEE_REDIRECT_URL:http://localhost:8080/api/v1/oauth/shopee/callback}
-      base-url: https://partner.shopeemobile.com
+      base-url: ${SHOPEE_BASE_URL:https://partner.shopeemobile.com}
     tiktok:
       app-key: ${TIKTOK_APP_KEY:}
       app-secret: ${TIKTOK_APP_SECRET:}
       redirect-url: ${TIKTOK_REDIRECT_URL:http://localhost:8080/api/v1/oauth/tiktok/callback}
-      auth-base-url: https://partner.tiktokshop.com
-      api-base-url: https://auth.tiktok-shops.com
+      auth-base-url: ${TIKTOK_AUTH_BASE_URL:https://partner.tiktokshop.com}
+      api-base-url: ${TIKTOK_API_BASE_URL:https://auth.tiktok-shops.com}
 
 logging:
   level:
