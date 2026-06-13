@@ -40,33 +40,40 @@ public class RateLimitFilter implements WebFilter {
         long windowBucket = System.currentTimeMillis() / 1000 / tier.getWindowSeconds();
         String key = "rl:" + tierName + ":" + ip + ":" + windowBucket;
 
-        return redisTemplate.opsForValue().increment(key)
+        Mono<Long> countMono = redisTemplate.opsForValue().increment(key)
                 .flatMap(count -> {
                     if (count == 1L) {
-                        // first hit in this window — set TTL (2x window as safety margin)
                         return redisTemplate.expire(key, Duration.ofSeconds(tier.getWindowSeconds() * 2L))
                                 .thenReturn(count);
                     }
                     return Mono.just(count);
                 })
-                .flatMap(count -> {
-                    long remaining = Math.max(0, tier.getMaxRequests() - count);
-                    exchange.getResponse().getHeaders()
-                            .set("X-RateLimit-Limit", String.valueOf(tier.getMaxRequests()));
-                    exchange.getResponse().getHeaders()
-                            .set("X-RateLimit-Remaining", String.valueOf(remaining));
-
-                    if (count > tier.getMaxRequests()) {
-                        exchange.getResponse().getHeaders()
-                                .set("Retry-After", String.valueOf(tier.getWindowSeconds()));
-                        return reject(exchange);
-                    }
-                    return chain.filter(exchange);
-                })
                 .onErrorResume(e -> {
+                    // Redis unavailable — fail open, let request through with count 0
                     log.warn("Rate limit check failed (fail-open) for {}: {}", ip, e.toString());
-                    return chain.filter(exchange);
+                    return Mono.just(0L);
                 });
+
+        return countMono.flatMap(count -> {
+            long remaining = Math.max(0, tier.getMaxRequests() - count);
+            try {
+                exchange.getResponse().getHeaders()
+                        .set("X-RateLimit-Limit", String.valueOf(tier.getMaxRequests()));
+                exchange.getResponse().getHeaders()
+                        .set("X-RateLimit-Remaining", String.valueOf(remaining));
+            } catch (UnsupportedOperationException ignored) {
+                // headers already committed (Spring WebFlux 7 behaviour)
+            }
+
+            if (count > tier.getMaxRequests()) {
+                try {
+                    exchange.getResponse().getHeaders()
+                            .set("Retry-After", String.valueOf(tier.getWindowSeconds()));
+                } catch (UnsupportedOperationException ignored) {}
+                return reject(exchange);
+            }
+            return chain.filter(exchange);
+        });
     }
 
     private String tierName(String path) {
