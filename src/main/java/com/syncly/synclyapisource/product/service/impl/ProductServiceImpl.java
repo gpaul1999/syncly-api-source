@@ -85,7 +85,6 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public Mono<ProductResponse> createProduct(UUID userId, ProductRequest request) {
         Product product = Product.builder()
-                .id(UUID.randomUUID())
                 .userId(userId)
                 .name(request.getName())
                 .internalSku(request.getInternalSku())
@@ -144,7 +143,6 @@ public class ProductServiceImpl implements ProductService {
                 .then(verifyShopOwnership(request.getShopId(), userId))
                 .then(Mono.defer(() -> {
                     ProductMapping mapping = ProductMapping.builder()
-                            .id(UUID.randomUUID())
                             .productId(productId)
                             .shopId(request.getShopId())
                             .platformItemId(request.getPlatformItemId())

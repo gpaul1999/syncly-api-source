@@ -144,7 +144,6 @@ public class WebhookServiceImpl implements WebhookService {
 
     private Mono<WebhookEvent> saveWebhookEvent(Platform platform, WebhookPayload parsed, UUID id) {
         WebhookEvent event = WebhookEvent.builder()
-                .id(id != null ? id : UUID.randomUUID())
                 .platform(platform.name())
                 .eventType(parsed.eventType())
                 .eventId(parsed.eventId())

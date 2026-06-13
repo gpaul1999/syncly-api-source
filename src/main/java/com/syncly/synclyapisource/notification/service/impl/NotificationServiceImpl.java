@@ -92,7 +92,6 @@ public class NotificationServiceImpl implements NotificationService {
                 })
                 .switchIfEmpty(Mono.defer(() -> {
                     NotificationSettings settings = NotificationSettings.builder()
-                            .id(UUID.randomUUID())
                             .userId(userId)
                             .channel(channel)
                             .recipient(request.getRecipient())

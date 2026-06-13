@@ -31,7 +31,6 @@ public class AuthServiceImpl implements AuthService {
                         return Mono.error(new AppException(ErrorCode.AUTH_EMAIL_ALREADY_EXISTS));
                     }
                     User user = User.builder()
-                            .id(UUID.randomUUID())
                             .email(request.getEmail())
                             .passwordHash(passwordEncoder.encode(request.getPassword()))
                             .plan("free")

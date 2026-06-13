@@ -152,7 +152,6 @@ public class ShopServiceImpl implements ShopService {
                 })
                 .switchIfEmpty(Mono.defer(() -> {
                     Shop shop = Shop.builder()
-                            .id(UUID.randomUUID())
                             .userId(userId)
                             .platform(platform.name())
                             .platformShopId(tokenData.getPlatformShopId())

@@ -139,7 +139,6 @@ public class OrderSyncServiceImpl implements OrderSyncService {
 
     private Mono<Order> createNewOrder(UUID shopId, PlatformOrder platformOrder) {
         Order order = Order.builder()
-                .id(UUID.randomUUID())
                 .shopId(shopId)
                 .platformOrderId(platformOrder.getPlatformOrderId())
                 .status(platformOrder.getSynclyStatus().name())
@@ -175,7 +174,6 @@ public class OrderSyncServiceImpl implements OrderSyncService {
 
         List<OrderItem> entities = items.stream()
                 .map(i -> OrderItem.builder()
-                        .id(UUID.randomUUID())
                         .orderId(orderId)
                         .platformSku(i.getPlatformSku())
                         .productName(i.getProductName())
@@ -190,7 +188,6 @@ public class OrderSyncServiceImpl implements OrderSyncService {
 
     private Mono<Void> addStatusHistory(UUID orderId, String from, String to) {
         OrderStatusHistory entry = OrderStatusHistory.builder()
-                .id(UUID.randomUUID())
                 .orderId(orderId)
                 .fromStatus(from)
                 .toStatus(to)

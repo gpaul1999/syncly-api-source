@@ -323,7 +323,6 @@ public class ShipmentServiceImpl implements ShipmentService {
     private Mono<Shipment> saveNewShipment(Order order, CreateShipmentRequest req,
                                             ShipmentCreationResult result) {
         Shipment shipment = Shipment.builder()
-                .id(UUID.randomUUID())
                 .orderId(order.getId())
                 .shopId(order.getShopId())
                 .carrier(req.getCarrier().name())
@@ -344,7 +343,6 @@ public class ShipmentServiceImpl implements ShipmentService {
 
     private Mono<Void> appendHistory(UUID shipmentId, String from, String to, String description) {
         ShipmentStatusHistory entry = ShipmentStatusHistory.builder()
-                .id(UUID.randomUUID())
                 .shipmentId(shipmentId)
                 .fromStatus(from)
                 .toStatus(to)

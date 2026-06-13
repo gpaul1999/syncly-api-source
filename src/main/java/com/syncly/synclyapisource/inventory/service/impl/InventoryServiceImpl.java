@@ -63,7 +63,6 @@ public class InventoryServiceImpl implements InventoryService {
                         })
                         .switchIfEmpty(Mono.defer(() -> {
                             Inventory inv = Inventory.builder()
-                                    .id(UUID.randomUUID())
                                     .productId(productId)
                                     .quantity(request.getQuantity())
                                     .reservedQuantity(0)
@@ -199,7 +198,6 @@ public class InventoryServiceImpl implements InventoryService {
 
     private Mono<Void> appendLog(UUID productId, int change, String reason, UUID orderId) {
         InventoryLog entry = InventoryLog.builder()
-                .id(UUID.randomUUID())
                 .productId(productId)
                 .change(change)
                 .reason(reason)
