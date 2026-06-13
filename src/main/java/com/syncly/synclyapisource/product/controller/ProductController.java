@@ -10,7 +10,6 @@ import com.syncly.synclyapisource.product.service.ProductService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
@@ -29,95 +28,89 @@ public class ProductController {
     // ── Product CRUD ──────────────────────────────────────────────────────────
 
     @GetMapping
-    public Mono<ResponseEntity<ApiResponse<List<ProductResponse>>>> list(
+    public Mono<ApiResponse<List<ProductResponse>>> list(
             ProductListFilter filter, Authentication auth) {
-        UUID userId = userId(auth);
-        return productService.getProducts(userId, filter)
-                .map(page -> ResponseEntity.ok(ApiResponse.success(page.getItems(), page.getMeta())));
+        return productService.getProducts(userId(auth), filter)
+                .map(page -> ApiResponse.success(page.getItems(), page.getMeta()));
     }
 
     @GetMapping("/{id}")
-    public Mono<ResponseEntity<ApiResponse<ProductResponse>>> get(
+    public Mono<ApiResponse<ProductResponse>> get(
             @PathVariable UUID id, Authentication auth) {
-        return productService.getProduct(id, userId(auth))
-                .map(p -> ResponseEntity.ok(ApiResponse.success(p)));
+        return productService.getProduct(id, userId(auth)).map(ApiResponse::success);
     }
 
     @PostMapping
-    public Mono<ResponseEntity<ApiResponse<ProductResponse>>> create(
+    @ResponseStatus(HttpStatus.CREATED)
+    public Mono<ApiResponse<ProductResponse>> create(
             @Valid @RequestBody ProductRequest request, Authentication auth) {
-        return productService.createProduct(userId(auth), request)
-                .map(p -> ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(p)));
+        return productService.createProduct(userId(auth), request).map(ApiResponse::success);
     }
 
     @PutMapping("/{id}")
-    public Mono<ResponseEntity<ApiResponse<ProductResponse>>> update(
+    public Mono<ApiResponse<ProductResponse>> update(
             @PathVariable UUID id,
             @Valid @RequestBody ProductRequest request,
             Authentication auth) {
-        return productService.updateProduct(id, userId(auth), request)
-                .map(p -> ResponseEntity.ok(ApiResponse.success(p)));
+        return productService.updateProduct(id, userId(auth), request).map(ApiResponse::success);
     }
 
     @DeleteMapping("/{id}")
-    public Mono<ResponseEntity<Void>> delete(@PathVariable UUID id, Authentication auth) {
-        return productService.deleteProduct(id, userId(auth))
-                .thenReturn(ResponseEntity.<Void>noContent().build());
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> delete(@PathVariable UUID id, Authentication auth) {
+        return productService.deleteProduct(id, userId(auth));
     }
 
     // ── Inventory ─────────────────────────────────────────────────────────────
 
     @GetMapping("/{id}/inventory")
-    public Mono<ResponseEntity<ApiResponse<InventoryResponse>>> getInventory(
+    public Mono<ApiResponse<InventoryResponse>> getInventory(
             @PathVariable UUID id, Authentication auth) {
-        return inventoryService.getInventory(id, userId(auth))
-                .map(inv -> ResponseEntity.ok(ApiResponse.success(inv)));
+        return inventoryService.getInventory(id, userId(auth)).map(ApiResponse::success);
     }
 
     @PutMapping("/{id}/inventory")
-    public Mono<ResponseEntity<ApiResponse<InventoryResponse>>> setInventory(
+    public Mono<ApiResponse<InventoryResponse>> setInventory(
             @PathVariable UUID id,
             @Valid @RequestBody SetInventoryRequest request,
             Authentication auth) {
-        return inventoryService.setInventory(id, userId(auth), request)
-                .map(inv -> ResponseEntity.ok(ApiResponse.success(inv)));
+        return inventoryService.setInventory(id, userId(auth), request).map(ApiResponse::success);
     }
 
     @PostMapping("/{id}/inventory/adjust")
-    public Mono<ResponseEntity<ApiResponse<InventoryResponse>>> adjustInventory(
+    public Mono<ApiResponse<InventoryResponse>> adjustInventory(
             @PathVariable UUID id,
             @Valid @RequestBody AdjustInventoryRequest request,
             Authentication auth) {
-        return inventoryService.adjustInventory(id, userId(auth), request)
-                .map(inv -> ResponseEntity.ok(ApiResponse.success(inv)));
+        return inventoryService.adjustInventory(id, userId(auth), request).map(ApiResponse::success);
     }
 
     // ── Mappings ──────────────────────────────────────────────────────────────
 
     @GetMapping("/{id}/mappings")
-    public Mono<ResponseEntity<ApiResponse<List<ProductMappingResponse>>>> getMappings(
+    public Mono<ApiResponse<List<ProductMappingResponse>>> getMappings(
             @PathVariable UUID id, Authentication auth) {
         return productService.getMappings(id, userId(auth))
                 .collectList()
-                .map(list -> ResponseEntity.ok(ApiResponse.success(list)));
+                .map(ApiResponse::success);
     }
 
     @PostMapping("/{id}/mappings")
-    public Mono<ResponseEntity<ApiResponse<ProductMappingResponse>>> addMapping(
+    @ResponseStatus(HttpStatus.CREATED)
+    public Mono<ApiResponse<ProductMappingResponse>> addMapping(
             @PathVariable UUID id,
             @Valid @RequestBody ProductMappingRequest request,
             Authentication auth) {
-        return productService.addMapping(id, userId(auth), request)
-                .map(m -> ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(m)));
+        return productService.addMapping(id, userId(auth), request).map(ApiResponse::success);
     }
 
     @DeleteMapping("/{id}/mappings/{mappingId}")
-    public Mono<ResponseEntity<Void>> removeMapping(
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> removeMapping(
             @PathVariable UUID id,
             @PathVariable UUID mappingId,
             Authentication auth) {
-        return productService.removeMapping(mappingId, id, userId(auth))
-                .thenReturn(ResponseEntity.<Void>noContent().build());
+        return productService.removeMapping(mappingId, id, userId(auth));
     }
 
     private UUID userId(Authentication auth) {

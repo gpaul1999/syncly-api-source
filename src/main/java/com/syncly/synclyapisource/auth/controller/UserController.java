@@ -6,7 +6,6 @@ import com.syncly.synclyapisource.auth.service.AuthService;
 import com.syncly.synclyapisource.common.response.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
@@ -21,18 +20,16 @@ public class UserController {
     private final AuthService authService;
 
     @GetMapping("/me")
-    public Mono<ResponseEntity<ApiResponse<UserProfileResponse>>> getProfile(Authentication auth) {
+    public Mono<ApiResponse<UserProfileResponse>> getProfile(Authentication auth) {
         UUID userId = UUID.fromString(auth.getName());
-        return authService.getProfile(userId)
-                .map(profile -> ResponseEntity.ok(ApiResponse.success(profile)));
+        return authService.getProfile(userId).map(ApiResponse::success);
     }
 
     @PutMapping("/me")
-    public Mono<ResponseEntity<ApiResponse<UserProfileResponse>>> updateProfile(
+    public Mono<ApiResponse<UserProfileResponse>> updateProfile(
             @Valid @RequestBody UpdateProfileRequest request,
             Authentication auth) {
         UUID userId = UUID.fromString(auth.getName());
-        return authService.updateProfile(userId, request)
-                .map(profile -> ResponseEntity.ok(ApiResponse.success(profile)));
+        return authService.updateProfile(userId, request).map(ApiResponse::success);
     }
 }

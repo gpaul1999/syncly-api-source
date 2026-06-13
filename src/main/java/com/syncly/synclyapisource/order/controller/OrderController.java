@@ -5,7 +5,6 @@ import com.syncly.synclyapisource.order.dto.OrderListFilter;
 import com.syncly.synclyapisource.order.dto.OrderResponse;
 import com.syncly.synclyapisource.order.service.OrderQueryService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
@@ -20,30 +19,23 @@ public class OrderController {
 
     private final OrderQueryService orderQueryService;
 
-    /**
-     * GET /api/v1/orders
-     * Query params: status, from, to, limit, cursor
-     */
     @GetMapping
-    public Mono<ResponseEntity<ApiResponse<List<OrderResponse>>>> listOrders(
+    public Mono<ApiResponse<List<OrderResponse>>> listOrders(
             OrderListFilter filter,
             Authentication auth) {
 
         UUID userId = UUID.fromString(auth.getName());
         return orderQueryService.getOrders(userId, filter)
-                .map(page -> ResponseEntity.ok(ApiResponse.success(page.getItems(), page.getMeta())));
+                .map(page -> ApiResponse.success(page.getItems(), page.getMeta()));
     }
 
-    /**
-     * GET /api/v1/orders/{id}
-     */
     @GetMapping("/{id}")
-    public Mono<ResponseEntity<ApiResponse<OrderResponse>>> getOrder(
+    public Mono<ApiResponse<OrderResponse>> getOrder(
             @PathVariable UUID id,
             Authentication auth) {
 
         UUID userId = UUID.fromString(auth.getName());
         return orderQueryService.getOrder(id, userId)
-                .map(order -> ResponseEntity.ok(ApiResponse.success(order)));
+                .map(ApiResponse::success);
     }
 }

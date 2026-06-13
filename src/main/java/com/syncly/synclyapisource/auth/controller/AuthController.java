@@ -9,7 +9,6 @@ import com.syncly.synclyapisource.common.response.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
@@ -41,11 +40,11 @@ public class AuthController {
     }
 
     @PutMapping("/password")
-    public Mono<ResponseEntity<Void>> changePassword(
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> changePassword(
             @Valid @RequestBody ChangePasswordRequest request,
             Authentication auth) {
         UUID userId = UUID.fromString(auth.getName());
-        return authService.changePassword(userId, request)
-                .thenReturn(ResponseEntity.<Void>noContent().build());
+        return authService.changePassword(userId, request);
     }
 }

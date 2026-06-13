@@ -6,7 +6,6 @@ import com.syncly.synclyapisource.report.enums.ReportGroupBy;
 import com.syncly.synclyapisource.report.service.ReportService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
@@ -23,13 +22,13 @@ public class ReportController {
     private final ReportService reportService;
 
     @GetMapping("/dashboard")
-    public Mono<ResponseEntity<ApiResponse<DashboardResponse>>> dashboard(Authentication auth) {
+    public Mono<ApiResponse<DashboardResponse>> dashboard(Authentication auth) {
         return reportService.getDashboard(userId(auth))
-                .map(d -> ResponseEntity.ok(ApiResponse.success(d)));
+                .map(ApiResponse::success);
     }
 
     @GetMapping("/revenue")
-    public Mono<ResponseEntity<ApiResponse<RevenueReportResponse>>> revenue(
+    public Mono<ApiResponse<RevenueReportResponse>> revenue(
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
             @RequestParam(required = false)
@@ -41,11 +40,11 @@ public class ReportController {
         OffsetDateTime resolvedFrom = from != null ? from : resolvedTo.minusDays(30);
 
         return reportService.getRevenueReport(userId(auth), resolvedFrom, resolvedTo, groupBy)
-                .map(r -> ResponseEntity.ok(ApiResponse.success(r)));
+                .map(ApiResponse::success);
     }
 
     @GetMapping("/orders")
-    public Mono<ResponseEntity<ApiResponse<OrderStatsResponse>>> orders(
+    public Mono<ApiResponse<OrderStatsResponse>> orders(
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
             @RequestParam(required = false)
@@ -56,11 +55,11 @@ public class ReportController {
         OffsetDateTime resolvedFrom = from != null ? from : resolvedTo.minusDays(30);
 
         return reportService.getOrderStats(userId(auth), resolvedFrom, resolvedTo)
-                .map(s -> ResponseEntity.ok(ApiResponse.success(s)));
+                .map(ApiResponse::success);
     }
 
     @GetMapping("/top-products")
-    public Mono<ResponseEntity<ApiResponse<List<TopProductItem>>>> topProducts(
+    public Mono<ApiResponse<List<TopProductItem>>> topProducts(
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
             @RequestParam(required = false)
@@ -74,16 +73,16 @@ public class ReportController {
 
         return reportService.getTopProducts(userId(auth), resolvedFrom, resolvedTo, safeLimit)
                 .collectList()
-                .map(list -> ResponseEntity.ok(ApiResponse.success(list)));
+                .map(ApiResponse::success);
     }
 
     @GetMapping("/inventory")
-    public Mono<ResponseEntity<ApiResponse<InventoryOverviewResponse>>> inventory(
+    public Mono<ApiResponse<InventoryOverviewResponse>> inventory(
             @RequestParam(defaultValue = "50") int limit,
             Authentication auth) {
 
         return reportService.getInventoryOverview(userId(auth), Math.min(limit, 200))
-                .map(inv -> ResponseEntity.ok(ApiResponse.success(inv)));
+                .map(ApiResponse::success);
     }
 
     private UUID userId(Authentication auth) {

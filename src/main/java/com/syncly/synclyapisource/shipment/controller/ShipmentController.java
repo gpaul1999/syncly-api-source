@@ -3,12 +3,10 @@ package com.syncly.synclyapisource.shipment.controller;
 import com.syncly.synclyapisource.common.response.ApiResponse;
 import com.syncly.synclyapisource.shipment.dto.CreateShipmentRequest;
 import com.syncly.synclyapisource.shipment.dto.ShipmentResponse;
-import com.syncly.synclyapisource.shipment.dto.TrackingResponse;
 import com.syncly.synclyapisource.shipment.service.ShipmentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
@@ -24,52 +22,47 @@ public class ShipmentController {
     private final ShipmentService shipmentService;
 
     @PostMapping
-    public Mono<ResponseEntity<ApiResponse<ShipmentResponse>>> create(
+    @ResponseStatus(HttpStatus.CREATED)
+    public Mono<ApiResponse<ShipmentResponse>> create(
             @Valid @RequestBody CreateShipmentRequest request, Authentication auth) {
-        return shipmentService.createShipment(userId(auth), request)
-                .map(s -> ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(s)));
+        return shipmentService.createShipment(userId(auth), request).map(ApiResponse::success);
     }
 
     @GetMapping
-    public Mono<ResponseEntity<ApiResponse<List<ShipmentResponse>>>> list(Authentication auth) {
+    public Mono<ApiResponse<List<ShipmentResponse>>> list(Authentication auth) {
         return shipmentService.listShipments(userId(auth))
                 .collectList()
-                .map(list -> ResponseEntity.ok(ApiResponse.success(list)));
+                .map(ApiResponse::success);
     }
 
     @GetMapping("/{id}")
-    public Mono<ResponseEntity<ApiResponse<ShipmentResponse>>> get(
+    public Mono<ApiResponse<ShipmentResponse>> get(
             @PathVariable UUID id, Authentication auth) {
-        return shipmentService.getShipment(id, userId(auth))
-                .map(s -> ResponseEntity.ok(ApiResponse.success(s)));
+        return shipmentService.getShipment(id, userId(auth)).map(ApiResponse::success);
     }
 
     @GetMapping("/by-order/{orderId}")
-    public Mono<ResponseEntity<ApiResponse<ShipmentResponse>>> getByOrder(
+    public Mono<ApiResponse<ShipmentResponse>> getByOrder(
             @PathVariable UUID orderId, Authentication auth) {
-        return shipmentService.getShipmentByOrder(orderId, userId(auth))
-                .map(s -> ResponseEntity.ok(ApiResponse.success(s)));
+        return shipmentService.getShipmentByOrder(orderId, userId(auth)).map(ApiResponse::success);
     }
 
     @PostMapping("/{id}/sync")
-    public Mono<ResponseEntity<ApiResponse<ShipmentResponse>>> syncTracking(
+    public Mono<ApiResponse<ShipmentResponse>> syncTracking(
             @PathVariable UUID id, Authentication auth) {
-        return shipmentService.syncTracking(id, userId(auth))
-                .map(s -> ResponseEntity.ok(ApiResponse.success(s)));
+        return shipmentService.syncTracking(id, userId(auth)).map(ApiResponse::success);
     }
 
     @PostMapping("/{id}/cancel")
-    public Mono<ResponseEntity<ApiResponse<ShipmentResponse>>> cancel(
+    public Mono<ApiResponse<ShipmentResponse>> cancel(
             @PathVariable UUID id, Authentication auth) {
-        return shipmentService.cancelShipment(id, userId(auth))
-                .map(s -> ResponseEntity.ok(ApiResponse.success(s)));
+        return shipmentService.cancelShipment(id, userId(auth)).map(ApiResponse::success);
     }
 
     @GetMapping("/{id}/label")
-    public Mono<ResponseEntity<ApiResponse<String>>> label(
+    public Mono<ApiResponse<String>> label(
             @PathVariable UUID id, Authentication auth) {
-        return shipmentService.getLabelUrl(id, userId(auth))
-                .map(url -> ResponseEntity.ok(ApiResponse.success(url)));
+        return shipmentService.getLabelUrl(id, userId(auth)).map(ApiResponse::success);
     }
 
     private UUID userId(Authentication auth) {
