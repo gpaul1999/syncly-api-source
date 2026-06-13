@@ -16,6 +16,7 @@ public enum ErrorCode {
     AUTH_USER_NOT_FOUND("AUTH_USER_NOT_FOUND", "User not found", HttpStatus.NOT_FOUND),
     AUTH_WRONG_CURRENT_PASSWORD("AUTH_WRONG_CURRENT_PASSWORD", "Current password is incorrect", HttpStatus.UNPROCESSABLE_ENTITY),
     AUTH_SAME_PASSWORD("AUTH_SAME_PASSWORD", "New password must differ from current password", HttpStatus.UNPROCESSABLE_ENTITY),
+    AUTH_RESET_TOKEN_INVALID("AUTH_RESET_TOKEN_INVALID", "Password reset link is invalid or has expired", HttpStatus.BAD_REQUEST),
 
     // Shop
     SHOP_NOT_FOUND("SHOP_NOT_FOUND", "Shop not found", HttpStatus.NOT_FOUND),

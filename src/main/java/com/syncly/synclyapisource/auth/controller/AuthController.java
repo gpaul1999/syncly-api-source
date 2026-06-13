@@ -1,9 +1,7 @@
 package com.syncly.synclyapisource.auth.controller;
 
-import com.syncly.synclyapisource.auth.dto.ChangePasswordRequest;
-import com.syncly.synclyapisource.auth.dto.LoginRequest;
-import com.syncly.synclyapisource.auth.dto.RegisterRequest;
-import com.syncly.synclyapisource.auth.dto.TokenResponse;
+import com.syncly.synclyapisource.auth.dto.*;
+
 import com.syncly.synclyapisource.auth.service.AuthService;
 import com.syncly.synclyapisource.common.response.ApiResponse;
 import jakarta.validation.Valid;
@@ -46,5 +44,17 @@ public class AuthController {
             Authentication auth) {
         UUID userId = UUID.fromString(auth.getName());
         return authService.changePassword(userId, request);
+    }
+
+    @PostMapping("/forgot-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        return authService.forgotPassword(request);
+    }
+
+    @PostMapping("/reset-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        return authService.resetPassword(request);
     }
 }

@@ -5,13 +5,17 @@ import com.syncly.synclyapisource.auth.entity.User;
 import com.syncly.synclyapisource.auth.repository.UserRepository;
 import com.syncly.synclyapisource.auth.security.JwtUtil;
 import com.syncly.synclyapisource.auth.service.AuthService;
+import com.syncly.synclyapisource.common.email.EmailService;
 import com.syncly.synclyapisource.common.exception.AppException;
 import com.syncly.synclyapisource.common.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -19,9 +23,17 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
 
+    private static final String RESET_KEY_PREFIX = "pwd_reset:";
+    private static final Duration RESET_TOKEN_TTL = Duration.ofMinutes(15);
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
+    private final ReactiveStringRedisTemplate redisTemplate;
+    private final EmailService emailService;
+
+    @Value("${app.frontend-url}")
+    private String frontendUrl;
 
     @Override
     public Mono<TokenResponse> register(RegisterRequest request) {
@@ -74,6 +86,39 @@ public class AuthServiceImpl implements AuthService {
                     user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
                     user.setUpdatedAt(OffsetDateTime.now());
                     return userRepository.save(user);
+                })
+                .then();
+    }
+
+    @Override
+    public Mono<Void> forgotPassword(ForgotPasswordRequest request) {
+        return userRepository.findByEmailAndDeletedAtIsNull(request.getEmail())
+                .flatMap(user -> {
+                    String token = UUID.randomUUID().toString();
+                    String key = RESET_KEY_PREFIX + token;
+                    String resetLink = frontendUrl + "/reset-password?token=" + token;
+                    return redisTemplate.opsForValue()
+                            .set(key, user.getId().toString(), RESET_TOKEN_TTL)
+                            .then(emailService.sendPasswordResetEmail(user.getEmail(), resetLink));
+                })
+                // Always return empty — do not reveal whether email exists
+                .then();
+    }
+
+    @Override
+    public Mono<Void> resetPassword(ResetPasswordRequest request) {
+        String key = RESET_KEY_PREFIX + request.getToken();
+        return redisTemplate.opsForValue().get(key)
+                .switchIfEmpty(Mono.error(new AppException(ErrorCode.AUTH_RESET_TOKEN_INVALID)))
+                .flatMap(userIdStr -> userRepository.findById(UUID.fromString(userIdStr)))
+                .switchIfEmpty(Mono.error(new AppException(ErrorCode.AUTH_RESET_TOKEN_INVALID)))
+                .filter(user -> user.getDeletedAt() == null)
+                .switchIfEmpty(Mono.error(new AppException(ErrorCode.AUTH_RESET_TOKEN_INVALID)))
+                .flatMap(user -> {
+                    user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+                    user.setUpdatedAt(OffsetDateTime.now());
+                    return userRepository.save(user)
+                            .then(redisTemplate.delete(key));
                 })
                 .then();
     }

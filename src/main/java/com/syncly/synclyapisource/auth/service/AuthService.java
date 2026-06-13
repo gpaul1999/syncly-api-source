@@ -15,6 +15,10 @@ public interface AuthService {
 
     Mono<Void> changePassword(UUID userId, ChangePasswordRequest request);
 
+    Mono<Void> forgotPassword(ForgotPasswordRequest request);
+
+    Mono<Void> resetPassword(ResetPasswordRequest request);
+
     Mono<UserProfileResponse> getProfile(UUID userId);
 
     Mono<UserProfileResponse> updateProfile(UUID userId, UpdateProfileRequest request);

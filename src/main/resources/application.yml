@@ -84,6 +84,11 @@ app:
       pick-district: ${GHTK_PICK_DISTRICT:}
       pick-phone: ${GHTK_PICK_PHONE:}
       webhook-secret: ${GHTK_WEBHOOK_SECRET:}
+  email:
+    resend:
+      api-key: ${RESEND_API_KEY:}
+      from: ${RESEND_FROM:Syncly <noreply@syncly.app>}
+
   notification:
     telegram:
       bot-token: ${TELEGRAM_BOT_TOKEN:}
