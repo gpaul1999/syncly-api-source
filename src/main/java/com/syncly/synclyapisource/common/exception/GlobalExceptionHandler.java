@@ -47,7 +47,7 @@ public class GlobalExceptionHandler {
         if (exchange.getResponse().isCommitted()) {
             // Spring Framework 7.x bug: EncoderHttpMessageWriter attempts to set
             // Content-Length after headers are committed. Response was already sent OK.
-            log.debug("Exception after response committed (likely Content-Length race): {}", ex.getMessage());
+            log.debug("Exception after response committed (likely Content-Length race): {}", ex.toString());
             return Mono.empty();
         }
         log.error("Unexpected error", ex);

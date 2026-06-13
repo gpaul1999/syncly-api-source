@@ -64,8 +64,7 @@ public class RateLimitFilter implements WebFilter {
                     return chain.filter(exchange);
                 })
                 .onErrorResume(e -> {
-                    // Redis unavailable — fail open, let request through
-                    log.warn("Rate limit check failed (fail-open) for {}: {}", ip, e.getMessage());
+                    log.warn("Rate limit check failed (fail-open) for {}: {}", ip, e.toString());
                     return chain.filter(exchange);
                 });
     }

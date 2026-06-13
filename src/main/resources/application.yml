@@ -110,3 +110,4 @@ logging:
     com.syncly: DEBUG
     org.springframework.r2dbc: WARN
     io.r2dbc: WARN
+    org.springframework.web.server.adapter.HttpWebHandlerAdapter: WARN
